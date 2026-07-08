@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>レジ打ちリハビリアプリ - 最終版</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Helvetica Neue', Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { margin: 0; padding: 0; background-color: #f0f4f8; height: 100vh; display: flex; touch-action: manipulation; overflow: hidden; }
+
+        /* --- スタート画面 --- */
+        #startScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(33, 150, 243, 0.95); color: white; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 1000; }
+        #startScreen h1 { font-size: 60px; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        .best-score-display { font-size: 24px; background: rgba(0,0,0,0.2); padding: 10px 30px; border-radius: 30px; margin-bottom: 40px; }
+        .level-btns { display: flex; gap: 20px; }
+        .level-btn { border: none; border-radius: 20px; padding: 20px 40px; font-size: 32px; font-weight: bold; cursor: pointer; box-shadow: 0 6px 10px rgba(0,0,0,0.2); transition: transform 0.2s; color: #333; }
+        .level-btn:active { transform: scale(0.95); box-shadow: none; }
+        .btn-easy { background-color: #c8e6c9; }
+        .btn-normal { background-color: #fff59d; }
+        .btn-hard { background-color: #ffcc80; }
+
+        /* --- レイアウト --- */
+        .left-panel { flex: 1.2; padding: 20px; background-color: #ffffff; border-right: 4px solid #333; display: flex; flex-direction: column; }
+        .right-panel { flex: 1; padding: 20px; background-color: #e2e8f0; display: flex; flex-direction: column; align-items: center; }
+        
+        .header-container { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #ccc; padding-bottom: 5px; margin-bottom: 10px; }
+        .header-controls { display: flex; align-items: center; gap: 15px; }
+        h2 { font-size: 24px; color: #333; margin: 0; }
+        .score-board { font-size: 20px; font-weight: bold; color: #2e7d32; background: #e8f5e9; padding: 5px 15px; border-radius: 20px; }
+        
+        /* ホームボタンのデザイン */
+        .home-btn { background-color: #ffc107; color: #333; border: 2px solid #ff9800; border-radius: 8px; padding: 6px 12px; font-size: 16px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: all 0.2s; }
+        .home-btn:active { transform: translateY(2px); box-shadow: none; }
+        
+        .basket-area, .bag-area { border-radius: 12px; padding: 15px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 15px; overflow-y: auto; }
+        .basket-area { flex: 1; background-color: #fffacd; border: 4px solid #ccc; margin-bottom: 15px; min-height: 250px; position: relative; }
+        .bag-area { flex: 0.6; background-color: #e8f5e9; border: 4px dashed #4caf50; min-height: 150px; }
+        .payment-area { flex: 1; background-color: #e3f2fd; border: 4px solid #2196f3; border-radius: 12px; padding: 20px; margin-bottom: 15px; display: none; flex-direction: column; justify-content: center; align-items: center; }
+        .receipt-line { font-size: 32px; margin-bottom: 15px; color: #333; }
+        .receipt-highlight { font-size: 24px; color: #d32f2f; font-weight: bold; margin-top: 20px; background: #ffcccc; padding: 15px 25px; border-radius: 8px; text-align: center; }
+        .area-label { width: 100%; font-weight: bold; color: #555; margin-bottom: 10px; }
+        
+        /* --- 商品カード --- */
+        .item-card { position: relative; background-color: #fff; border: 3px solid #999; border-radius: 12px; width: 120px; padding: 10px; text-align: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .item-card.selected { border-color: #ff3b30; background-color: #ffebee; transform: scale(1.05); box-shadow: 0 6px 12px rgba(255,59,48,0.3); }
+        .item-card.animating { transform: scale(0.5) translateY(100px); opacity: 0; pointer-events: none; }
+        .item-card.bagged { width: 90px; padding: 5px; border-color: #4caf50; background-color: #f1f8e9; box-shadow: none; opacity: 0.8; cursor: default; animation: popIn 0.3s ease-out forwards; }
+        @keyframes popIn { 0% { transform: scale(0); } 80% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        
+        .photo-frame { width: 80px; height: 80px; margin: 0 auto 5px; background-color: #f5f5f5; border: 1px solid #ddd; border-radius: 8px; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .photo-frame img { width: 100%; height: 100%; object-fit: cover; }
+        .photo-frame span { font-size: 50px; }
+        .item-card.bagged .photo-frame { width: 50px; height: 50px; }
+        .item-card.bagged .photo-frame span { font-size: 30px; }
+
+        .item-name-small { font-size: 16px; margin-bottom: 5px; color: #333; }
+        .item-card.bagged .item-name-small { font-size: 12px; }
+        .item-price-small { font-size: 20px; font-weight: bold; color: #333; }
+        .item-card.bagged .item-price-small { display: none; }
+        
+        .discount-sticker { position: absolute; top: -10px; right: -10px; background-color: #ff3b30; color: #fff; font-weight: bold; font-size: 16px; padding: 8px; border-radius: 50%; transform: rotate(15deg); box-shadow: 0 4px 6px rgba(0,0,0,0.2); border: 2px solid #fff; z-index: 10; }
+        .item-card.bagged .discount-sticker { display: none; }
+
+        /* --- レジ・硬貨入力 --- */
+        .input-section { display: flex; flex-direction: column; align-items: center; width: 100%; }
+        .display { width: 80%; background-color: #fff; border: 4px solid #333; border-radius: 8px; padding: 15px; font-size: 40px; text-align: right; min-height: 80px; margin-bottom: 20px; display: flex; justify-content: flex-end; align-items: center; }
+        .currency { font-size: 24px; margin-left: 10px; color: #666; }
+        .numpad, .coinpad { display: grid; gap: 15px; width: 90%; max-width: 400px; }
+        .numpad { grid-template-columns: repeat(3, 1fr); }
+        .coinpad { grid-template-columns: repeat(3, 1fr); max-width: 450px; }
+        .numpad button { background-color: #fff; border: 3px solid #333; border-radius: 12px; font-size: 40px; font-weight: bold; padding: 20px 0; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .coin-btn { background-color: #fff; border: 4px solid #ccc; border-radius: 50%; font-size: 22px; font-weight: bold; aspect-ratio: 1 / 1; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.2); }
+        .coin-btn:active, .numpad button:active { transform: translateY(4px); box-shadow: none; }
+        .c-1000 { border-radius: 12px; aspect-ratio: auto; padding: 20px 0; background-color: #e8f5e9; border-color: #81c784; color: #2e7d32; }
+        .c-500 { background-color: #fff8e1; border-color: #ffca28; color: #ff8f00; }
+        .c-100 { background-color: #f5f5f5; border-color: #bdbdbd; color: #424242; }
+        .c-50 { background-color: #fffde7; border-color: #c0ca33; color: #827717; }
+        .c-10 { background-color: #efebe9; border-color: #8d6e63; color: #4e342e; }
+        .action-btn { grid-column: span 3; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 5px; }
+        .btn-clear { background-color: #ffcccc !important; color: #d32f2f; border-radius: 12px; font-size: 24px; padding: 15px; font-weight: bold; border: 3px solid #333; cursor: pointer; }
+        .btn-enter { background-color: #c8e6c9 !important; color: #2e7d32; border-radius: 12px; font-size: 24px; padding: 15px; font-weight: bold; border: 3px solid #333; cursor: pointer; }
+        .tray { width: 80%; min-height: 60px; background-color: #d7ccc8; border: 3px solid #8d6e63; border-radius: 8px; margin-bottom: 15px; padding: 5px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: flex-start; }
+        .tray-item { background: #fff; border: 2px solid #555; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: bold; animation: popIn 0.2s ease-out forwards; }
+        .tray-item.bill { border-radius: 4px; width: 50px; }
+    </style>
+</head>
+<body>
+
+    <div id="startScreen">
+        <h1>🛒 レジ打ちリハビリ</h1>
+        <div class="best-score-display">🏅 今までの最高対応人数： <strong id="bestScoreText">0</strong> 人</div>
+        <p style="font-size: 20px; margin-bottom: 30px;">難易度を選んでスタートしてください（※音が出ます）</p>
+        <div class="level-btns">
+            <button class="level-btn btn-easy" onclick="startGame('EASY')">かんたん<br><span style="font-size:16px;">1〜3品・お釣りなし</span></button>
+            <button class="level-btn btn-normal" onclick="startGame('NORMAL')">ふつう<br><span style="font-size:16px;">1〜5品・お釣りあり</span></button>
+            <button class="level-btn btn-hard" onclick="startGame('HARD')">むずかしい<br><span style="font-size:16px;">最大8品・割引計算あり</span></button>
+        </div>
+    </div>
+
+    <div class="left-panel">
+        <div class="header-container">
+            <h2 id="leftTitle">お客さんのお買い物</h2>
+            <div class="header-controls">
+                <div class="score-board">対応人数： <span id="scoreDisplay">0</span>人</div>
+                <button class="home-btn" onclick="confirmReturnHome()">🏠 ホーム</button>
+            </div>
+        </div>
+        
+        <div id="basketArea" class="basket-area"><div class="area-label">🛒 カゴ（商品をタップして値段を入力）</div></div>
+        <div id="paymentArea" class="payment-area">
+            <div class="receipt-line">合計金額： <strong id="totalDisplay">0</strong> 円</div>
+            <div class="receipt-line">お預かり： <strong id="tenderedDisplay">0</strong> 円</div>
+            <div class="receipt-highlight">右の硬貨をタップして、お釣りを渡してください</div>
+        </div>
+        <div id="bagArea" class="bag-area"><div class="area-label">🛍️ 買い物袋（会計済み）</div></div>
+    </div>
+
+    <div class="right-panel">
+        <h2 id="rightTitle" style="margin-bottom: 10px;">レジ入力</h2>
+        
+        <div id="scanSection" class="input-section">
+            <div class="display"><span id="inputValue"></span><span class="currency">円</span></div>
+            <div class="numpad">
+                <button onclick="inputNumber(7)">7</button><button onclick="inputNumber(8)">8</button><button onclick="inputNumber(9)">9</button>
+                <button onclick="inputNumber(4)">4</button><button onclick="inputNumber(5)">5</button><button onclick="inputNumber(6)">6</button>
+                <button onclick="inputNumber(1)">1</button><button onclick="inputNumber(2)">2</button><button onclick="inputNumber(3)">3</button>
+                <button class="btn-clear" onclick="clickClear()">C</button><button onclick="inputNumber(0)">0</button><button class="btn-enter" onclick="checkScanAnswer()">確定</button>
+            </div>
+        </div>
+
+        <div id="coinSection" class="input-section" style="display: none;">
+            <div class="display"><span id="changeValue">0</span><span class="currency">円</span></div>
+            <div id="coinTray" class="tray"></div>
+            <div class="coinpad">
+                <button class="coin-btn c-1000" onclick="addMoney(1000)">1000円</button>
+                <button class="coin-btn c-500" onclick="addMoney(500)">500円</button>
+                <button class="coin-btn c-100" onclick="addMoney(100)">100円</button>
+                <button class="coin-btn c-50" onclick="addMoney(50)">50円</button>
+                <button class="coin-btn c-10" onclick="addMoney(10)">10円</button>
+                <div style="visibility: hidden;"></div>
+                <div class="action-btn">
+                    <button class="btn-clear" onclick="clearMoney()">やり直す</button>
+                    <button class="btn-enter" onclick="checkChangeAnswer()">渡す</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let bestScore = localStorage.getItem('regiBestScore') || 0;
+        document.getElementById('bestScoreText').textContent = bestScore;
+
+        function speakVoice(text, callback) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel(); 
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'ja-JP';
+                utterance.rate = 1.0; 
+                utterance.pitch = 1.2; 
+                
+                if (callback) {
+                    utterance.onend = function() { callback(); };
+                    utterance.onerror = function() { callback(); };
+                }
+                window.speechSynthesis.speak(utterance);
+            } else {
+                if (callback) callback(); 
+            }
+        }
+
+        let audioCtx;
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+        function playTone(freq, type, duration, vol=0.5) {
+            if(!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type; 
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + duration);
+        }
+        function playBeep() { playTone(800, 'sine', 0.1); } 
+        function playNumpadSound() { playTone(1200, 'triangle', 0.05, 0.2); } 
+        function playClearSound() { playTone(600, 'sine', 0.08, 0.2); } 
+        function playCorrect() { playTone(1200, 'sine', 0.1); setTimeout(()=>playTone(1600, 'sine', 0.2), 100); } 
+        function playError() { playTone(300, 'sawtooth', 0.3, 0.4); } 
+        function playCoin() { playTone(2000, 'square', 0.05, 0.2); setTimeout(()=>playTone(2500, 'square', 0.1, 0.2), 50); } 
+        function playCashRegister() { playTone(1500, 'triangle', 0.1); setTimeout(()=>playTone(2000, 'triangle', 0.3), 100); } 
+
+        const itemDatabase = [
+            { name: "りんご", icon: "🍎", image: "", price: 160 },
+            { name: "牛乳", icon: "🥛", image: "", price: 200 },
+            { name: "ティッシュ", icon: "🧻", image: "", price: 360 },
+            { name: "食パン", icon: "🍞", image: "", price: 180 },
+            { name: "バナナ", icon: "🍌", image: "", price: 100 },
+            { name: "お茶", icon: "🍵", image: "", price: 120 },
+            { name: "卵", icon: "🥚", image: "", price: 260 },
+            { name: "洗剤", icon: "🧴", image: "", price: 400 }
+        ];
+
+        let currentDifficulty = 'NORMAL';
+        let currentCustomersItems = [];
+        let selectedItemId = null;
+        let currentInput = "";
+        let currentTotal = 0;
+        let currentTendered = 0;
+        let currentChangeSum = 0;
+        let customersServed = 0;
+
+        function startGame(level) {
+            initAudio();
+            speakVoice(""); 
+            currentDifficulty = level;
+            document.getElementById('startScreen').style.display = 'none';
+            customersServed = 0;
+            document.getElementById('scoreDisplay').textContent = customersServed;
+            setNewCustomer();
+        }
+
+        // ★ ホームに戻るボタンの処理
+        function confirmReturnHome() {
+            initAudio();
+            playBeep();
+            if (confirm("ゲームを終了してスタート画面に戻りますか？\n（現在の対応人数はリセットされます）")) {
+                returnToHome();
+            }
+        }
+
+        function returnToHome() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel(); // 喋っている途中の音声を強制ストップ
+            }
+            clearInput();
+            clearMoney();
+            document.getElementById('startScreen').style.display = 'flex';
+            document.getElementById('bestScoreText').textContent = bestScore; // 戻った時にベストスコアを反映
+        }
+
+        function setNewCustomer() {
+            currentCustomersItems = [];
+            selectedItemId = null;
+            clearInput();
+            
+            document.getElementById('basketArea').style.display = 'flex';
+            document.getElementById('paymentArea').style.display = 'none';
+            document.getElementById('scanSection').style.display = 'flex';
+            document.getElementById('coinSection').style.display = 'none';
+            document.getElementById('leftTitle').textContent = 'お客さんのお買い物';
+            document.getElementById('rightTitle').textContent = 'レジ入力';
+
+            let itemCount = 1;
+            if (currentDifficulty === 'EASY') itemCount = Math.floor(Math.random() * 3) + 1; 
+            if (currentDifficulty === 'NORMAL') itemCount = Math.floor(Math.random() * 5) + 1; 
+            if (currentDifficulty === 'HARD') itemCount = Math.floor(Math.random() * 8) + 1; 
+
+            for (let i = 0; i < itemCount; i++) {
+                const baseItem = itemDatabase[Math.floor(Math.random() * itemDatabase.length)];
+                let actualPrice = baseItem.price;
+                let discountLabel = "";
+                
+                if (currentDifficulty === 'HARD' && Math.random() < 0.4) {
+                    if (Math.random() < 0.5) {
+                        actualPrice = baseItem.price / 2; 
+                        discountLabel = "半額";
+                    } else {
+                        actualPrice = baseItem.price - 50; 
+                        if (actualPrice <= 0) actualPrice = 10;
+                        discountLabel = "50円引";
+                    }
+                }
+
+                currentCustomersItems.push({ 
+                    id: i, name: baseItem.name, icon: baseItem.icon, image: baseItem.image,
+                    originalPrice: baseItem.price, actualPrice: actualPrice, 
+                    discountLabel: discountLabel, isBagged: false 
+                });
+            }
+            renderItems();
+            setTimeout(() => { speakVoice("いらっしゃいませ"); }, 500);
+        }
+
+        function renderItems() {
+            const basketArea = document.getElementById('basketArea');
+            const bagArea = document.getElementById('bagArea');
+            basketArea.innerHTML = '<div class="area-label">🛒 カゴ（商品をタップして値段を入力）</div>';
+            bagArea.innerHTML = '<div class="area-label">🛍️ 買い物袋（会計済み）</div>';
+            
+            currentCustomersItems.forEach(item => {
+                const itemCard = document.createElement('div');
+                itemCard.id = `item-${item.id}`;
+                const imageHtml = item.image !== "" ? `<img src="${item.image}" alt="${item.name}">` : `<span>${item.icon}</span>`;
+                const stickerHtml = item.discountLabel !== "" ? `<div class="discount-sticker">${item.discountLabel}</div>` : "";
+
+                if (!item.isBagged) {
+                    itemCard.className = `item-card ${selectedItemId === item.id ? 'selected' : ''}`;
+                    itemCard.onclick = () => selectItem(item.id);
+                    itemCard.innerHTML = `${stickerHtml}<div class="photo-frame">${imageHtml}</div><div class="item-name-small">${item.name}</div><div class="item-price-small">${item.originalPrice}円</div>`;
+                    basketArea.appendChild(itemCard);
+                } else {
+                    itemCard.className = 'item-card bagged';
+                    itemCard.innerHTML = `<div class="photo-frame">${imageHtml}</div><div class="item-name-small">${item.name}</div>`;
+                    bagArea.appendChild(itemCard);
+                }
+            });
+        }
+
+        function selectItem(id) { initAudio(); playBeep(); selectedItemId = id; clearInput(); renderItems(); }
+        function inputNumber(num) { initAudio(); playNumpadSound(); if (selectedItemId === null) return; if (currentInput.length < 5) { currentInput += num.toString(); document.getElementById('inputValue').textContent = currentInput; } }
+        function clickClear() { initAudio(); playClearSound(); clearInput(); }
+        function clearInput() { currentInput = ""; document.getElementById('inputValue').textContent = currentInput; }
+
+        function checkScanAnswer() {
+            initAudio();
+            if (selectedItemId === null || currentInput === "") return;
+
+            const enteredPrice = parseInt(currentInput, 10);
+            const targetItem = currentCustomersItems.find(item => item.id === selectedItemId);
+
+            if (enteredPrice === targetItem.actualPrice) {
+                playCorrect();
+                targetItem.isBagged = true;
+                const cardElement = document.getElementById(`item-${selectedItemId}`);
+                if (cardElement) cardElement.classList.add('animating');
+                selectedItemId = null;
+                clearInput();
+                
+                setTimeout(() => {
+                    renderItems();
+                    if (currentCustomersItems.every(item => item.isBagged === true)) {
+                        setTimeout(() => { finishScanning(); }, 500);
+                    }
+                }, 300);
+            } else {
+                playError();
+                setTimeout(() => { alert("惜しい！商品の値段（割引）を確認してみましょう。"); clearInput(); }, 100);
+            }
+        }
+
+        function finishScanning() {
+            currentTotal = currentCustomersItems.reduce((sum, item) => sum + item.actualPrice, 0);
+
+            if (currentDifficulty === 'EASY') {
+                playCashRegister(); 
+                updateScore();
+                setTimeout(() => { 
+                    speakVoice("ありがとうございました", function() {
+                        alert(`合計 ${currentTotal}円\nお預かり ${currentTotal}円（ピッタリ）\n\nお会計完了です！次のお客さんをご案内します。`);
+                        setNewCustomer();
+                    });
+                }, 800);
+            } else {
+                startPaymentMode();
+            }
+        }
+
+        function startPaymentMode() {
+            if (currentTotal <= 500) { currentTendered = 1000; }
+            else if (currentTotal <= 1000) { currentTendered = 2000; }
+            else { currentTendered = Math.ceil(currentTotal / 1000) * 1000; if (currentTendered === currentTotal) currentTendered += 1000; }
+            
+            document.getElementById('basketArea').style.display = 'none';
+            document.getElementById('paymentArea').style.display = 'flex';
+            document.getElementById('totalDisplay').textContent = currentTotal;
+            document.getElementById('tenderedDisplay').textContent = currentTendered;
+            document.getElementById('scanSection').style.display = 'none';
+            document.getElementById('coinSection').style.display = 'flex';
+            document.getElementById('leftTitle').textContent = 'お会計';
+            document.getElementById('rightTitle').textContent = 'お渡し金トレイ';
+            clearMoney();
+        }
+
+        function addMoney(amount) {
+            initAudio(); playCoin(); currentChangeSum += amount; document.getElementById('changeValue').textContent = currentChangeSum;
+            const tray = document.getElementById('coinTray');
+            const coinVisual = document.createElement('div');
+            coinVisual.className = amount === 1000 ? 'tray-item bill' : 'tray-item';
+            if(amount === 1000) { coinVisual.style.borderColor = '#81c784'; coinVisual.style.color = '#2e7d32'; }
+            if(amount === 500) { coinVisual.style.borderColor = '#ffca28'; coinVisual.style.color = '#ff8f00'; }
+            if(amount === 100) { coinVisual.style.borderColor = '#bdbdbd'; coinVisual.style.color = '#424242'; }
+            if(amount === 50) { coinVisual.style.borderColor = '#c0ca33'; coinVisual.style.color = '#827717'; }
+            if(amount === 10) { coinVisual.style.borderColor = '#8d6e63'; coinVisual.style.color = '#4e342e'; }
+            coinVisual.textContent = amount; tray.appendChild(coinVisual);
+        }
+
+        function clearMoney() { currentChangeSum = 0; document.getElementById('changeValue').textContent = "0"; document.getElementById('coinTray').innerHTML = ""; }
+
+        function checkChangeAnswer() {
+            initAudio();
+            const correctChange = currentTendered - currentTotal;
+            
+            if (currentChangeSum === correctChange) {
+                playCashRegister(); 
+                updateScore();
+                setTimeout(() => { 
+                    speakVoice("ありがとうございました", function() {
+                        alert(`お釣り ${correctChange}円！大正解です！\nありがとうございました！`);
+                        setNewCustomer();
+                    });
+                }, 800);
+            } else if (currentChangeSum === 0) {
+                setTimeout(() => { alert("トレイに硬貨を置いてください。"); }, 50);
+            } else {
+                playError();
+                setTimeout(() => { alert("お渡し金額が違います。もう一度計算してみましょう！"); clearMoney(); }, 100);
+            }
+        }
+
+        function updateScore() {
+            customersServed++;
+            document.getElementById('scoreDisplay').textContent = customersServed;
+            if (customersServed > bestScore) {
+                bestScore = customersServed;
+                localStorage.setItem('regiBestScore', bestScore); 
+                document.getElementById('bestScoreText').textContent = bestScore;
+            }
+        }
+    </script>
+
+</body>
+</html>
